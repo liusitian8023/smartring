@@ -1,0 +1,39 @@
+#ifndef __BSP_BEEP_H
+#define __BSP_BEEP_H
+
+#include "stm32f10x.h"
+
+/*
+ * 野火「指南者」开发板 (STM32F103VET6)
+ * 蜂鸣器 BEEP1 由 PA8 通过三极管驱动：PA8 输出高电平 -> 三极管导通 -> 响；
+ *                                      PA8 输出低电平 -> 三极管截止 -> 静音。
+ */
+#define BEEP_GPIO_PORT       GPIOA
+#define BEEP_GPIO_CLK        RCC_APB2Periph_GPIOA
+#define BEEP_GPIO_PIN        GPIO_Pin_8
+
+/* 逻辑状态：1 = 响，0 = 静音 */
+#define BEEP_ON              1
+#define BEEP_OFF             0
+
+/* 硬件极性：指南者为高电平响；若实测相反，改为 0，上层 1/0 语义不变 */
+#define BEEP_ACTIVE_HIGH     1
+
+/* 兼容野火教程写法的带参宏：BEEP(1) 响，BEEP(0) 静音 */
+#define BEEP(state)          BEEP_Set((uint8_t)(state))
+
+/* 「短短长」节奏参数，单位：毫秒 */
+#define BEEP_SHORT_MS        120U     /* 短音 */
+#define BEEP_LONG_MS         400U     /* 长音 */
+#define BEEP_GAP_MS          120U     /* 音与音之间的间隔 */
+#define BEEP_CYCLE_GAP_MS    1000U    /* 一轮结束后的停顿 */
+
+void BEEP_GPIO_Config(void);   /* 初始化 PA8 为推挽输出，默认静音 */
+void BEEP_Set(uint8_t state);  /* state: 1 响 / 0 静音 */
+void BEEP_On(void);
+void BEEP_Off(void);
+void BEEP_PlayShortShortLong(void);  /* 播放「短短长」并循环由 main 调用 */
+
+void Delay_ms(uint32_t ms);    /* 基于 SysTick 查询方式的毫秒延时 */
+
+#endif /* __BSP_BEEP_H */
