@@ -1,96 +1,62 @@
 /**
  ******************************************************************************
  * @file    main.c
- * @brief   蜂鸣器 SOS 演示: g_beep_enable = 1 时循环播放"三短 三长 三短"
+ * @brief   RGB LED 演示：红 -> 绿 -> 蓝 -> 红绿 -> 红蓝 -> 绿蓝 -> 白，循环
  *
- * 硬件: 野火"指南者"STM32F103VET6, 板载蜂鸣器接 PA8 (高电平响)
+ * 硬件: 野火"指南者"STM32F103VET6
+ *       LED_R = PB5, LED_G = PB0, LED_B = PB1，低电平点亮
  * 运行: 用 Keil uVision5 打开工程 Project/RVMDK（uv4）/iSO-STM32.uvprojx, Rebuild
  ******************************************************************************
  */
 
 #include "stm32f10x.h"
-#include "bsp_beep.h"
+#include "bsp_led.h"
 #include "bsp_delay.h"
+#include "bsp_beep.h"      /* 用于上电把 PA8 拉低，防止蜂鸣器误响 */
 
-/* SOS 节奏参数, 单位 ms */
-#define BEEP_SHORT_MS       120    /* 短音（点） */
-#define BEEP_GAP_MS         120    /* 音与音之间的停顿 */
-#define BEEP_LONG_MS        360    /* 长音（划），3 倍短音 */
-#define BEEP_LETTER_GAP_MS  360    /* 字母 S / O / S 之间的停顿 */
-#define BEEP_LOOP_GAP_MS    1000   /* 一轮 SOS 结束后的停顿 */
+/* 每种颜色停留时间 / 切换之间的熄灭时间，单位 ms，可自行调整 */
+#define LED_HOLD_MS         800
+#define LED_GAP_MS          200
 
-/**
- * 蜂鸣器总开关
- * 1 = 循环播放 SOS（三短 三长 三短）
- * 0 = 静音（所有节拍输出低电平）
- */
-volatile uint8_t g_beep_enable = 1;
+/* 调试开关：1 = 三色常亮（白），蜂鸣器强制静音；0 = 正常颜色循环 */
+#define LED_TEST_ALL_ON     0
 
-/**
- * @brief 延时兼查询, 期间轮询 g_beep_enable, 变为 0 则立即退出
- */
-static void beep_wait(uint16_t ms)
+/* 演示顺序：三原色 -> 两两组合 -> 三色全亮（白） */
+static const uint8_t color_sequence[] =
 {
-    while (ms-- > 0 && g_beep_enable)
-    {
-        delay_ms(1);
-    }
-}
+    LED_COLOR_RED,
+    LED_COLOR_GREEN,
+    LED_COLOR_BLUE,
+    LED_COLOR_YELLOW,      /* 红 + 绿 */
+    LED_COLOR_MAGENTA,     /* 红 + 蓝 */
+    LED_COLOR_CYAN,        /* 绿 + 蓝 */
+    LED_COLOR_WHITE        /* 红 + 绿 + 蓝 */
+};
 
-/**
- * @brief 响一声
- */
-static void beep_tone(uint16_t ms)
-{
-    BEEP_On();
-    beep_wait(ms);
-    BEEP_Off();
-}
-
-/**
- * @brief 播放一轮 SOS：S(三短) -> O(三长) -> S(三短)
- */
-static void beep_play_sos(void)
-{
-    uint8_t i;
-
-    /* S：三个短音 */
-    for (i = 0; i < 3; i++)
-    {
-        beep_tone(BEEP_SHORT_MS);
-        beep_wait(BEEP_GAP_MS);
-    }
-    beep_wait(BEEP_LETTER_GAP_MS);
-
-    /* O：三个长音 */
-    for (i = 0; i < 3; i++)
-    {
-        beep_tone(BEEP_LONG_MS);
-        beep_wait(BEEP_GAP_MS);
-    }
-    beep_wait(BEEP_LETTER_GAP_MS);
-
-    /* S：三个短音 */
-    for (i = 0; i < 3; i++)
-    {
-        beep_tone(BEEP_SHORT_MS);
-        beep_wait(BEEP_GAP_MS);
-    }
-}
+#define LED_COLOR_COUNT    (sizeof(color_sequence) / sizeof(color_sequence[0]))
 
 int main(void)
 {
-    BEEP_Init();
+    uint8_t i;
 
+    BEEP_Init();    /* PA8 输出低电平，蜂鸣器强制静音 */
+    LED_Init();
+
+#if LED_TEST_ALL_ON
+    /* 排查模式：三色一起常亮，用来确认 LED 和下载是否正常 */
+    LED_SetColor(LED_COLOR_WHITE);
+    while (1);
+#else
     while (1)
     {
-        if (!g_beep_enable)
+        for (i = 0; i < LED_COLOR_COUNT; i++)
         {
-            BEEP_Off();
-            continue;
-        }
+            LED_SetColor(color_sequence[i]);
+            delay_ms(LED_HOLD_MS);
 
-        beep_play_sos();                 /* 三短 - 三长 - 三短 */
-        beep_wait(BEEP_LOOP_GAP_MS);     /* 一轮结束停顿后循环 */
+            LED_AllOff();
+            delay_ms(LED_GAP_MS);
+        }
     }
+#endif
 }
