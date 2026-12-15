@@ -32,4 +32,12 @@ void USART1_Init(void);                    /* 初始化 USART1，波特率 11520
 void USART1_SendByte(uint8_t ch);          /* 发送一个字符 */
 void USART1_SendString(const char *str);   /* 发送字符串（上电提示用） */
 
+/* 串口命令队列：中断里逐字节入队，主循环逐个取出处理 */
+#define USART_CMD_BUF_SIZE   16
+extern volatile uint8_t  g_cmd_buf[USART_CMD_BUF_SIZE];
+extern volatile uint16_t g_cmd_head;
+extern volatile uint16_t g_cmd_tail;
+
+uint8_t USART_GetCmd(uint8_t *cmd);   /* 取到一条命令返回 1，队列空返回 0 */
+
 #endif /* __BSP_USART_H */

@@ -10,6 +10,27 @@
 
 #include "bsp_usart.h"
 
+/* 串口命令队列（环形缓冲） */
+volatile uint8_t  g_cmd_buf[USART_CMD_BUF_SIZE];
+volatile uint16_t g_cmd_head = 0;
+volatile uint16_t g_cmd_tail = 0;
+
+/**
+ * @brief 从队列取出一个命令字符
+ * @retval 1 = 取到, 0 = 队列空
+ */
+uint8_t USART_GetCmd(uint8_t *cmd)
+{
+    if (g_cmd_head == g_cmd_tail)
+    {
+        return 0;               /* 队列空 */
+    }
+
+    *cmd = g_cmd_buf[g_cmd_tail];
+    g_cmd_tail = (g_cmd_tail + 1) % USART_CMD_BUF_SIZE;
+    return 1;
+}
+
 /**
  * @brief 初始化 USART1: PA9(TX) / PA10(RX), 115200-8-N-1, 接收中断
  */
@@ -92,6 +113,15 @@ void USART1_IRQHandler(void)
     {
         ch = (uint8_t)USART_ReceiveData(DEBUG_USART);   /* 读 DR 会自动清 RXNE */
 
+        /* 入队：只要队列未满就保存，防止 \r\n 等字符把命令挤掉 */
+        {
+            uint16_t next = (g_cmd_head + 1) % USART_CMD_BUF_SIZE;
+            if (next != g_cmd_tail)
+            {
+                g_cmd_buf[g_cmd_head] = ch;
+                g_cmd_head = next;
+            }
+        }
         USART1_SendByte(ch);                            /* 原样发回 */
 
         /* 防止溢出错误导致后续接收卡死 */
